@@ -551,3 +551,28 @@ test('research editor grants are a subset of read access and old grant clients p
   await admin.put(route).send({ projectIds: [] }).expect(200);
   assert.equal(await db.projectAccess.count({ where: { userId: user.id } }), 0);
 });
+
+test('English course shares return the interactive course tree without a library session', async () => {
+  const { a, docA } = await projects();
+  const english = await db.content.create({ data: {
+    title: '英语学习及实战', type: 'folder', parentId: a.id, scene: 'life',
+    description: '<!-- ENGLISH_LEARNING_PROJECT -->\nInteractive course', topics: ['English', 'learning'],
+  } });
+  const lesson = await db.content.create({ data: {
+    title: '00 零基础英语学习路线', type: 'text', parentId: english.id,
+    description: '# Hello\n\nListen, speak, read.', topics: ['English', 'roadmap'],
+  } });
+  await bootstrapShare(db, config);
+  const visitor = await login('visitor', config.sitePassword);
+  await visitor.post('/api/share-links').send({ kind: 'english', contentId: docA.id }).expect(400);
+  const created = await visitor.post('/api/share-links').send({ kind: 'english', contentId: english.id }).expect(201);
+  const token = new URL(created.body.url).pathname.split('/').at(-1);
+  const reader = request.agent(app);
+  const result = await reader.post('/api/share-links/verify').send({ token, password: '123456' }).expect(200);
+  assert.equal(result.body.kind, 'english');
+  assert.equal(result.body.project.id, english.id);
+  assert.equal(result.body.project.children[0].id, lesson.id);
+  assert.ok(result.body.shareKey);
+  await reader.get('/api/contents').expect(401);
+  await reader.get('/api/auth/me').expect(401);
+});

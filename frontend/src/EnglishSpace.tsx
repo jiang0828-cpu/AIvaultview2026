@@ -20,10 +20,10 @@ function Illustration({ word }: { word: EnglishWord }) {
     : <span className="english-picture" role="img" aria-label={word.zh}>{word.picture}</span>;
 }
 
-export function EnglishSpace({ project, userId, onBack, onCastle }: {
-  project: Content; userId: number; onBack: () => void; onCastle: () => void;
+export function EnglishSpace({ project, userId, storageScope, shareMode, onBack, onCastle }: {
+  project: Content; userId: number; storageScope?: string; shareMode?: boolean; onBack: () => void; onCastle: () => void;
 }) {
-  const storageKey = `english-learning:${userId}:${project.id}`;
+  const storageKey = storageScope || `english-learning:${userId}:${project.id}`;
   const [params, setParams] = useSearchParams();
   const requestedView = params.get("englishView");
   const view: View = views.find(item => item === requestedView) || "字母卡";
@@ -70,10 +70,10 @@ export function EnglishSpace({ project, userId, onBack, onCastle }: {
     catch { setNotice("本次进度可以继续使用，浏览器暂时无法保存。"); }
   }, [mastered, storageKey]);
   useEffect(() => {
-    if (view === "课程文档" && document) void api("/log", {
+    if (!shareMode && view === "课程文档" && document) void api("/log", {
       method: "POST", body: JSON.stringify({ contentId: document.id, action: "view_text" }),
     }).catch(() => {});
-  }, [view, document]);
+  }, [shareMode, view, document]);
   const scene = englishScenes[sceneIndex];
   const words = view === "字母卡" ? alphabet : scene.words;
   const word = words[index % words.length];
@@ -94,8 +94,8 @@ export function EnglishSpace({ project, userId, onBack, onCastle }: {
   }
   return <section className="english-space" aria-label="英语学习及实战">
     <nav className="english-breadcrumbs" aria-label="英语项目导航">
-      <button onClick={onBack}><ArrowLeft size={16} /> 返回通识</button>
-      <button onClick={onCastle}><House size={16} /> {castleProjectTitle}</button>
+      <button onClick={onBack}><ArrowLeft size={16} /> {shareMode ? "返回分享入口" : "返回通识"}</button>
+      <button onClick={onCastle}><House size={16} /> {shareMode ? "重新验证" : castleProjectTitle}</button>
     </nav>
     <header className="english-heading">
       <div><p>HELLO, LITTLE EXPLORER</p><h1>英语学习及实战</h1><span>从第一句 Hello 开始，今天也勇敢开口。</span></div>

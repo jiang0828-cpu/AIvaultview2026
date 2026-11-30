@@ -10,8 +10,10 @@ import "./share.css";
 import { SharedProject } from './SharedProject';
 import { SnapshotPage } from './SnapshotPage';
 import type { PageSnapshot } from './shareSnapshot';
+import { EnglishSpace } from './EnglishSpace';
 
 type ShareResult =
+  | { kind: 'english'; project: Content; shareKey: string }
   | { kind: 'project'; items: Content[]; rootId: number }
   | { kind: 'page'; page: PageSnapshot }
   | { kind: "trip"; project: { id: number; title: string }; plan: Plan }
@@ -132,6 +134,18 @@ export function SharePage() {
     <div className="share-brand"><Brand /></div>
     <div className="share-result-label"><Share2 size={15} /> 文隽分享</div>
     <article className="share-content"><h1>{result.content.title}</h1><ContentBody content={result.content as Content} /></article>
+  </main>;
+  if (result?.kind === 'english') return <main className="share-page share-result share-wide-result">
+    <div className="share-brand"><Brand /></div>
+    <div className="share-result-label"><Share2 size={15} /> 文隽分享 · 互动英语课程</div>
+    <EnglishSpace
+      project={result.project}
+      userId={0}
+      storageScope={`english-share:${result.shareKey}:${result.project.id}`}
+      shareMode
+      onBack={() => setResult(null)}
+      onCastle={() => setResult(null)}
+    />
   </main>;
   if (result?.kind === 'project' || result?.kind === 'page') return <main className="share-page share-result share-wide-result">
     <div className="share-brand"><Brand /></div>

@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { alphabet, englishScenes, englishQuestion, englishDialogues } from "../src/englishModel.js";
 
-test("English curriculum covers A-Z, five scenes and short dialogue practice", () => {
+test("English curriculum covers A-Z, twenty scenes and expanded dialogue practice", () => {
   assert.equal(alphabet.map(word => word.letter).join(""), "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-  assert.equal(englishScenes.length, 5);
+  assert.equal(englishScenes.length, 20);
   for (const scene of englishScenes) {
     assert.ok(scene.words.length >= 8);
     assert.equal(new Set(scene.words.map(word => word.en)).size, scene.words.length);
     for (const word of scene.words) assert.ok(word.en && word.zh && (word.picture || word.color));
   }
-  assert.equal(englishDialogues.length, 4);
+  assert.equal(englishDialogues.length, 18);
   for (const dialogue of englishDialogues) assert.ok(dialogue.lines.every(line => line.length === 3 && line.every(Boolean)));
 });
 

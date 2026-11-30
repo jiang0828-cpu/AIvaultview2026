@@ -1,6 +1,6 @@
 import "../src/config.js";
 import { PrismaClient } from "@prisma/client";
-import { caseProjects, type CaseNode } from "./cases.js";
+import { caseProjects, firstAiDocumentTitle, firstAiIssueTitle, type CaseNode } from "./cases.js";
 import { seedLiterature } from "./seed-literature.js";
 import { seedWorld } from "./seed-world.js";
 import { seedLivelihood } from "./seed-livelihood.js";
@@ -11,6 +11,8 @@ import { hasProjectCycle } from "../src/projectTags.js";
 import { seedCompare } from "./compare.js";
 import { seedInvestment } from "./investment.js";
 import { seedHealth } from "./health.js";
+import { seedWritingStudio } from "./seed-writing-studio.js";
+import { seedRomanticStudio } from "./seed-romantic-studio.js";
 const db = new PrismaClient();
 const scenes = [
   ["system", "系统管理"],
@@ -24,6 +26,7 @@ async function ensureCaseNode(
   node: CaseNode,
   parentId: number,
   isProject = false,
+  parentTitle?: string,
 ) {
   const existing = await db.content.findFirst({
     where: { title: node.title, parentId, scene: node.scene },
@@ -41,7 +44,10 @@ async function ensureCaseNode(
     assetsJson: existing?.assetsJson ?? node.assetsJson,
     coverUrl: node.coverUrl,
     fileUrl: node.fileUrl,
-    description: node.description || "",
+    description:
+      parentTitle === firstAiIssueTitle && node.title === firstAiDocumentTitle && existing
+        ? existing.description
+        : node.description || "",
     sortOrder: node.sortOrder,
     parentId,
   };
@@ -49,7 +55,7 @@ async function ensureCaseNode(
     ? await db.content.update({ where: { id: existing.id }, data })
     : await db.content.create({ data });
   for (const child of node.children || [])
-    await ensureCaseNode(child, record.id);
+    await ensureCaseNode(child, record.id, false, node.title);
 }
 async function consolidateAiCourse() {
   const project = await db.content.findFirst({
@@ -253,6 +259,8 @@ try {
   await seedCompare(db);
   await seedInvestment(db);
   await seedHealth(db);
+  await seedWritingStudio(db);
+  await seedRomanticStudio(db);
   console.log("Six scene modules are ready.");
 } finally {
   await db.$disconnect();

@@ -18,6 +18,7 @@ const sharePasswordSchema = z.string().min(6, '分享密码至少 6 个字符')
   .refine(value => Buffer.byteLength(value, 'utf8') <= 72, '分享密码不能超过 72 个 UTF-8 字节');
 export type ShareTarget =
   | { kind: 'trip'; projectId: number; tripId: number }
+  | { kind: 'english'; contentId: number; ownerId: number }
   | { kind: 'project'; contentId: number; ownerId: number }
   | { kind: 'page'; pageId: string; ownerId: number; contentId?: number }
   | { kind: 'content'; contentId: number };
@@ -95,6 +96,8 @@ export function readShareToken(config: AppConfig, token: string): ShareTarget {
     return { kind: 'trip', projectId: payload.projectId as number, tripId: payload.tripId as number };
   if (payload.kind === 'content' && Number.isInteger(payload.contentId))
     return { kind: 'content', contentId: payload.contentId as number };
+  if (payload.kind === 'english' && Number.isInteger(payload.contentId) && Number.isInteger(payload.ownerId))
+    return { kind: 'english', contentId: payload.contentId as number, ownerId: payload.ownerId as number };
   if (payload.kind === 'project' && Number.isInteger(payload.contentId) && Number.isInteger(payload.ownerId))
     return { kind: 'project', contentId: payload.contentId as number, ownerId: payload.ownerId as number };
   if (payload.kind === 'page' && typeof payload.pageId === 'string' && /^[A-Za-z0-9_-]{16}$/.test(payload.pageId) && Number.isInteger(payload.ownerId))

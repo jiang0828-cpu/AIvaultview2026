@@ -2019,6 +2019,194 @@ ${bt}${bt}${bt}
   secondTrainingProject,
 ];
 
+const aiDailyTitle = "AI应用｜每日一课：AI 新应用与技能分享";
+export const firstAiIssueTitle =
+  "第01期｜AI 使用技能及技巧分享：从会问到能交付";
+export const firstAiDocumentTitle =
+  "课程文档｜AI 使用技能及技巧分享完整讲义";
+const legacyAiCourse = caseProjects.find(
+  (project) => project.title === "AI应用 | AI 使用技能及技巧分享｜系列课程",
+);
+const legacyAiSecond = caseProjects.find(
+  (project) => project.title === secondTrainingProject.title,
+);
+
+const dailyIssueTemplate: CaseNode = {
+  title: "第03期｜每日更新模板：一个主题讲清一个 AI 应用",
+  type: "folder",
+  scene: aiScene,
+  topics: ["AI", "daily", "tools"],
+  sortOrder: 3,
+  description:
+    "每日一期的可复用模板：先确定一个主题，再完成思维导图、知识笔记、长图海报、授课 PPT 和动画视频五种产出。",
+  children: [
+    {
+      title: "思维导图｜本期主题与应用链路",
+      type: "mindmap",
+      scene: aiScene,
+      topics: ["AI", "mindmap"],
+      sortOrder: 0,
+      description:
+        "先看主题全景，再进入资料细节。\n\n<!-- AI_MINDMAP -->\n" +
+        JSON.stringify({
+          root: "AI 新应用每日一课",
+          subtitle: "一个主题 · 一套证据 · 五种交付",
+          branches: [
+            { label: "问题", color: "#2f7d68", items: ["今天解决什么问题", "谁会使用", "不适用的边界"] },
+            { label: "应用", color: "#4d7691", items: ["核心能力", "输入与输出", "上手步骤"] },
+            { label: "证据", color: "#a66f4c", items: ["官方来源", "版本与价格核验", "已知限制"] },
+            { label: "交付", color: "#75639a", items: ["知识笔记", "长图海报", "授课 PPT 与视频"] },
+          ],
+        }),
+    },
+    {
+      title: "知识笔记｜每日 AI 应用观察模板",
+      type: "text",
+      scene: aiScene,
+      topics: ["AI", "notes"],
+      sortOrder: 1,
+      description: `# 每日 AI 应用观察
+
+## 先说结论
+
+今天只回答一个问题：这个 AI 应用在什么具体场景下，能让人少做一步、做快一点或做得更稳？如果无法写出明确的输入、输出和验收标准，就先不下结论。
+
+## 一、主题卡
+
+| 字段 | 填写内容 |
+| --- | --- |
+| 日期 | YYYY-MM-DD |
+| 今日主题 | 一个动作或一个应用，不写泛泛的“AI 趋势” |
+| 目标人群 | 个人、团队、产品、研究或管理者 |
+| 原始问题 | 使用前最费时间、最容易错的环节 |
+| 一句话价值 | 经过核验后能承诺的改善 |
+
+## 二、应用拆解
+
+1. **它是什么**：用一句话说明工具或能力，不堆营销形容词。
+2. **怎么用**：写出输入、操作、输出和保存位置；读者照着做一次就能复现。
+3. **何时不用**：涉及隐私、版权、医疗、法律、财务或高风险决策时，明确人工复核边界。
+4. **怎么验收**：至少给一个可观察指标，例如节省时间、减少返工、通过格式检查或完成一次端到端任务。
+
+## 三、今日练习
+
+拿一份不含敏感信息的真实材料，先让 AI 生成结构，再人工核验三处事实，最后保存“原始输入—提示词—结果—修改—结论”五项记录。明天复盘时只保留真正能复用的步骤。
+
+## 四、来源记录
+
+关键版本、功能、价格和政策必须回到官方页面核验；无法核验的内容标记为“待确认”，不写成确定事实。`,
+    },
+    {
+      title: "长图海报｜每日 AI 应用五步法",
+      type: "longimage",
+      scene: aiScene,
+      topics: ["AI", "visual"],
+      sortOrder: 2,
+      description:
+        "海报文案：选题 → 查证 → 试用 → 复盘 → 分享。每一步保留一个证据和一个可操作动作，适合手机保存和团队转发。",
+      imagesJson: ["/media/cases/ai/course-roadmap.png"],
+    },
+    {
+      title: "授课 PPT｜每日 AI 应用 10 分钟分享",
+      type: "ppt",
+      scene: aiScene,
+      topics: ["AI", "presentation"],
+      sortOrder: 3,
+      description:
+        "建议 8 页：问题、场景、应用演示、输入模板、输出示例、证据与限制、练习、行动清单。每页只承载一个判断，现场演示使用脱敏样例。",
+      imagesJson: [
+        "/media/cases/ai/slide-1.png",
+        "/media/cases/ai/slide-2.png",
+        "/media/cases/ai/slide-3.png",
+        "/media/cases/ai/slide-4.png",
+      ],
+    },
+    {
+      title: "动画视频｜每日 AI 应用 60 秒导览",
+      type: "video",
+      scene: aiScene,
+      topics: ["AI", "video"],
+      sortOrder: 4,
+      description:
+        "视频脚本：10 秒提出问题，20 秒展示应用，15 秒演示步骤，10 秒说明限制，5 秒给出今天可以完成的动作。",
+      coverUrl: "/media/cases/ai/slide-1.png",
+      fileUrl: "/media/cases/ai/course-intro.mp4",
+    },
+  ],
+};
+
+if (legacyAiCourse && legacyAiSecond) {
+  const firstIssueChildren = legacyAiCourse.children || [];
+  const firstDocument = firstIssueChildren.find(
+    (child) =>
+      child.type === "text" &&
+      child.title === firstAiDocumentTitle,
+  );
+  const firstTextSections = firstIssueChildren
+    .filter((child) => child.type === "text" && child !== firstDocument)
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  if (!firstDocument || !firstTextSections.length)
+    throw new Error("Missing first AI course document or chapters");
+  const renderSections = (sections: CaseNode[]) =>
+    sections.map(({ title, description }) => `## ${title}\n\n${description}`)
+      .join("\n\n---\n\n");
+  firstDocument.description = [
+    firstDocument.description,
+    renderSections(firstTextSections.filter(({ title }) => title.startsWith("00 "))),
+    "<!-- AI_COURSE_SECTIONS -->",
+    renderSections(firstTextSections.filter(({ title }) => !title.startsWith("00 "))),
+  ].filter(Boolean).join("\n\n");
+  const issueOne: CaseNode = {
+    ...legacyAiCourse,
+    title: firstAiIssueTitle,
+    sortOrder: 1,
+    description: "第一期课程：任务拆解、提示词、研究核验、内容生产、编程与团队 SOP。",
+    children: firstIssueChildren.filter(
+      (child) => child.type !== "text" || child === firstDocument,
+    ),
+  };
+  const issueTwo: CaseNode = {
+    ...legacyAiSecond,
+    title: "第02期｜少花 Token，多干活：AI 工作效率训练营",
+    sortOrder: 2,
+    description: "第二期课程：省额度、存做法、Git、工具选择、交付评审和七天实战。",
+    children: [
+      ...(legacyAiSecond.children || []),
+      {
+        title: "长图海报｜第二期 AI 工作效率路线图",
+        type: "longimage",
+        scene: aiScene,
+        topics: ["AI", "visual"],
+        sortOrder: 3,
+        description: "把第二期六个模块与七天练习压缩成一张可保存的路线图。",
+        imagesJson: ["/media/cases/ai/course-roadmap.png"],
+      },
+      {
+        title: "动画视频｜第二期 AI 工作效率导览",
+        type: "video",
+        scene: aiScene,
+        topics: ["AI", "video"],
+        sortOrder: 4,
+        description: "用短视频回顾第二期的六个模块和七天实战路径。",
+        coverUrl: "/media/cases/ai/phase-2/page-01.jpg",
+        fileUrl: "/media/cases/ai/course-intro.mp4",
+      },
+    ],
+  };
+  const unified: CaseNode = {
+    ...legacyAiCourse,
+    title: aiDailyTitle,
+    topics: ["长期性", "AI", "daily"],
+    sortOrder: 40,
+    description:
+      "把 AI 使用技能与 AI 新应用介绍合并为一个持续更新项目：每日围绕一个主题完成总结、核验和分享，并固定产出思维导图、知识笔记、长图海报、授课 PPT 与动画视频。",
+    children: [issueOne, issueTwo, dailyIssueTemplate],
+  };
+  const firstIndex = caseProjects.indexOf(legacyAiCourse);
+  const secondIndex = caseProjects.indexOf(legacyAiSecond);
+  caseProjects.splice(Math.min(firstIndex, secondIndex), 2, unified);
+}
+
 // Keep the historical seed for a conservative, template-only local update.
 export const legacyMrnaProject = structuredClone(
   caseProjects.find((p) => /mRNA/.test(p.title))!,

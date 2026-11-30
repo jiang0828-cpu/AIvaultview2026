@@ -20,6 +20,7 @@
     "db:seed:health": "tsx backend/prisma/init-health.ts",
     "db:seed:english": "tsx backend/prisma/init-english.ts",
     "db:seed:ai-second": "tsx backend/prisma/init-ai-second.ts",
+    "db:seed:ai-daily": "tsx backend/prisma/init-ai-daily.ts",
     "dev:frontend": "npm run dev -w frontend",
     "dev:backend": "npm run dev -w backend",
     "build": "npm run build --workspaces",
@@ -36,7 +37,9 @@
     "db:seed:literature": "tsx backend/prisma/init-literature.ts",
     "db:seed:castle": "tsx backend/prisma/init-castle.ts",
     "db:seed:learning-basics": "tsx backend/prisma/init-learning-basics.ts",
+    "db:seed:writing": "tsx backend/prisma/init-writing-studio.ts",
     "db:seed:writers": "tsx backend/prisma/init-writers.ts",
+    "db:seed:romantic": "tsx backend/prisma/init-romantic-studio.ts",
     "db:seed:world": "tsx backend/prisma/init-world.ts",
     "db:seed:livelihood": "tsx backend/prisma/init-livelihood.ts",
     "db:seed:research": "tsx backend/prisma/init-research.ts",
@@ -49,7 +52,8 @@
     "precision:publish": "node --import tsx scripts/publish-precision-brief.mjs",
     "precision:queue": "node --import tsx scripts/precision-brief-queue.mjs",
     "precision:plan": "node PM-daily/scripts/research-plan.mjs",
-    "precision:test": "node --import tsx --test PM-daily/scripts/automation.test.mjs PM-daily/scripts/research-plan.test.mjs"
+    "precision:test": "node --import tsx --test PM-daily/scripts/automation.test.mjs PM-daily/scripts/research-plan.test.mjs",
+    "check:automation-encoding": "node scripts/check-automation-encoding.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

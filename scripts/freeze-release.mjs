@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 const version = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 const target = resolve('output/releases', version);
-const excluded = new Set(['node_modules', 'dist', '.venv', '__pycache__', 'data']);
+const excluded = new Set(['node_modules', 'dist', '.venv', '__pycache__', '.pytest_cache', '.mypy_cache', 'data']);
 async function copy(source, destination) {
   const info = await lstat(source);
   if (info.isSymbolicLink()) throw new Error('Unexpected source link');

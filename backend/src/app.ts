@@ -252,6 +252,13 @@ export function createApp(db: PrismaClient, config: AppConfig) {
       const rows = await sharedRows(db, target.contentId, target.ownerId);
       return res.json({ kind: 'project', items: buildTree(rows), rootId: target.contentId });
     }
+    if (target.kind === 'english') {
+      const rows = await sharedRows(db, target.contentId, target.ownerId);
+      const root = rows.find(row => row.id === target.contentId);
+      if (!root || root.type !== 'folder' || !root.description.includes('<!-- ENGLISH_LEARNING_PROJECT -->'))
+        return fail(404, 'SHARE_NOT_FOUND', '英语课程不存在');
+      return res.json({ kind: 'english', project: buildTree(rows).find(row => row.id === target.contentId), shareKey: input.token });
+    }
     if (target.kind === 'page') {
       const owner = await db.user.findUnique({ where: { id: target.ownerId } });
       if (!owner?.enabled || owner.mustChangePassword) return fail(404, 'SHARE_NOT_FOUND', '分享页面已撤回');
@@ -288,13 +295,14 @@ export function createApp(db: PrismaClient, config: AppConfig) {
   registerHealth(app, db);
   app.post('/api/share-links', wrap(async (req, res) => {
     const input = z.object({
-      kind: z.enum(['trip', 'content', 'project', 'page']), projectId: z.number().int().positive().optional(),
+      kind: z.enum(['trip', 'content', 'project', 'english', 'page']), projectId: z.number().int().positive().optional(),
       tripId: z.number().int().positive().optional(), contentId: z.number().int().positive().optional(),
       page: pageInputSchema.optional(),
     }).strict().superRefine((data, ctx) => {
       if (data.kind === 'trip' && (!data.projectId || !data.tripId)) ctx.addIssue({ code: 'custom', message: '旅行分享需要 projectId 和 tripId' });
       if (data.kind === 'content' && !data.contentId) ctx.addIssue({ code: 'custom', message: '资料分享需要 contentId' });
       if (data.kind === 'project' && !data.contentId) ctx.addIssue({ code: 'custom', message: '项目分享需要 contentId' });
+      if (data.kind === 'english' && !data.contentId) ctx.addIssue({ code: 'custom', message: '英语课程分享需要 contentId' });
       if (data.kind === 'page' && !data.page) ctx.addIssue({ code: 'custom', message: '页面分享需要页面内容' });
     }).parse(req.body);
     let target: ShareTarget;
@@ -307,6 +315,11 @@ export function createApp(db: PrismaClient, config: AppConfig) {
       const content = await requireContent(db, res.locals.user, input.contentId!);
       if (content.type !== 'folder') return fail(400, 'INVALID_SHARE_TARGET', '项目或板块分享需要目录');
       target = { kind: 'project', contentId: content.id, ownerId: res.locals.user.id };
+    } else if (input.kind === 'english') {
+      const content = await requireContent(db, res.locals.user, input.contentId!);
+      if (content.type !== 'folder' || !content.description.includes('<!-- ENGLISH_LEARNING_PROJECT -->'))
+        return fail(400, 'INVALID_SHARE_TARGET', '英语课程分享只能选择英语课程目录');
+      target = { kind: 'english', contentId: content.id, ownerId: res.locals.user.id };
     } else if (input.kind === 'page') {
       const pageId = await savePageSnapshot(db, res.locals.user, input.contentId, input.page!);
       target = { kind: 'page', pageId, ownerId: res.locals.user.id, ...(input.contentId ? { contentId: input.contentId } : {}) };
@@ -535,7 +548,7 @@ export function createApp(db: PrismaClient, config: AppConfig) {
     if (target.kind === 'content') {
       const content = await db.content.findUnique({ where: { id: target.contentId } });
       allowed = !!content && await canReadContentMedia(content, req.path);
-    } else if (target.kind === 'project') {
+    } else if (target.kind === 'project' || target.kind === 'english') {
       allowed = await rowsAllowMedia(await sharedRows(db, target.contentId, target.ownerId), req.path);
     } else if (target.kind === 'page') {
       const owner = await db.user.findUnique({ where: { id: target.ownerId } });

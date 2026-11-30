@@ -163,13 +163,13 @@ test("English seed preserves edited lessons and restores missing lessons without
   assert.equal(seeded.created, 0);
   const project = await db.content.findUniqueOrThrow({ where: { id: seeded.projectId }, include: { children: true } });
   assert.equal(project.isProject, false);
-  assert.equal(project.children.length, 6);
+  assert.equal(project.children.length, 24);
   const [edited, removed] = project.children;
   await db.content.update({ where: { id: edited.id }, data: { description: "My English lesson", sortOrder: 99 } });
   await db.content.delete({ where: { id: removed.id } });
   assert.equal((await seedEnglish(db)).created, 1);
   assert.equal((await seedEnglish(db)).created, 0);
-  assert.equal(await db.content.count({ where: { parentId: seeded.projectId } }), 6);
+  assert.equal(await db.content.count({ where: { parentId: seeded.projectId } }), 24);
   const retained = await db.content.findUniqueOrThrow({ where: { id: edited.id } });
   assert.equal(retained.description, "My English lesson");
   assert.equal(retained.sortOrder, 99);

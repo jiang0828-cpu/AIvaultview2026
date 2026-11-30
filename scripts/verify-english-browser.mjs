@@ -87,7 +87,7 @@ try {
       await space.getByText('答对了！再听一遍，大声说出来。',{exact:true}).waitFor();
       await space.getByRole('button',{name:'下一题',exact:true}).click();
       await options.filter({hasText:/^blue$/}).click();
-      checks.push('five scenes, two-choice answers and saved progress');
+      checks.push('twenty scenes, two-choice answers and saved progress');
       stage='dialogue'; await mode('小对话');
       await space.getByRole('button',{name:'点心时间',exact:true}).click();
       await space.locator('.english-dialogue > ol').getByText('Apple, please.',{exact:true}).waitFor();
@@ -110,14 +110,14 @@ try {
       stage='documents';await mode('课程文档');
       const docs=space.getByRole('navigation',{name:'英语课程文档'}).getByRole('button');
       await docs.nth(5).waitFor();
-      if(await docs.count()!==6)throw new Error('Missing lessons');
+      if(await docs.count()!==24)throw new Error('Missing lessons');
       await docs.last().click();
       await space.locator('.english-document').getByRole('heading',{name:'英语学习记录',exact:true}).waitFor();
       await page.reload();
       await space.locator('.english-document').getByRole('heading',{name:'英语学习记录',exact:true}).waitFor();
       await page.evaluate(()=>{window.__englishAudio=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.__englishAudio.push(this);return play.call(this);};});
       if(await space.locator('.english-achievement strong').textContent()!=='2')throw new Error('Lost practice progress');
-      checks.push('four dialogues, six editable lessons and refresh state');
+      checks.push('eighteen dialogues, twenty-four editable lessons and refresh state');
       await mode('字母卡');
       await space.locator('.english-alphabet button').last().click();
       await practice.getByText('本条练习已完成',{exact:true}).waitFor();

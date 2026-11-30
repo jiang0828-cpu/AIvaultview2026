@@ -4,7 +4,8 @@ import { api } from "./api";
 import { capturePage } from './shareSnapshot';
 
 type Target = { kind: "trip"; projectId: number; tripId: number } | { kind: "content"; contentId: number }
-  | { kind: 'project'; contentId: number } | { kind: 'page'; contentId?: number; title: string };
+  | { kind: 'project'; contentId: number } | { kind: 'english'; contentId: number }
+  | { kind: 'page'; contentId?: number; title: string };
 
 export function ShareLinkButton({ target, label = '分享页面' }: { target: Target; label?: string }) {
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,7 @@ export function ShareLinkButton({ target, label = '分享页面' }: { target: Ta
     finally { setBusy(false); }
   }
   return <span className="page-share-control">
-    <button className="button" title={target.kind === 'project' ? '只读分享此目录及其资料' : target.kind === 'page' ? '只读分享当前页面快照' : '只读分享当前资料'} onClick={() => void share()} disabled={busy}><Share2 size={15} />{busy ? "生成中…" : label}</button>
+    <button className="button" title={target.kind === 'project' ? '只读分享此目录及其资料' : target.kind === 'english' ? '分享可互动的英语课程' : target.kind === 'page' ? '只读分享当前页面快照' : '只读分享当前资料'} onClick={() => void share()} disabled={busy}><Share2 size={15} />{busy ? "生成中…" : label}</button>
     {notice && <small role="status">{notice}</small>}
     {url && <input aria-label="单页分享链接" readOnly value={url} onFocus={event => event.target.select()} />}
   </span>;

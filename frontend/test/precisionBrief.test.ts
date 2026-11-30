@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefDate, exportBriefHtml, exportBriefMarkdown, isBriefScheduleOverdue, isPrecisionBriefProject, precisionSections, searchBriefSources, sourcesForItem } from '../src/precisionBriefModel';
+import { briefDate, briefScheduleNotice, exportBriefHtml, exportBriefMarkdown, isBriefScheduleOverdue, isPrecisionBriefProject, precisionSections, searchBriefSources, sourcesForItem } from '../src/precisionBriefModel';
 import type { BriefRun } from '../src/precisionBriefModel';
 import type { Content } from '../src/types';
 import { folderNavigationPath } from '../src/projectNavigation';
@@ -37,6 +37,21 @@ test('schedule delay uses Beijing 09:00 and window cutoff rather than client tim
   assert.equal(isBriefScheduleOverdue({ windowEnd: '2026-11-12T01:00:00Z' }, Date.parse('2026-11-12T02:00:00Z')), false);
   assert.equal(isBriefScheduleOverdue(null, Date.parse('2026-11-12T02:00:00Z')), true);
   assert.equal(isBriefScheduleOverdue(null, Date.parse('2026-11-11T17:00:00Z')), false);
+});
+
+test('fresh attempts do not hide an outdated published edition', () => {
+  const now = Date.parse('2026-11-12T02:00:00Z');
+  const schedule = { automationId: 'pm', enabled: true, configuredAt: '2026-11-11T01:00:00Z', timezone: 'Asia/Shanghai' as const, hour: 9 as const };
+  const attempt = { ...run, issueDate: '2026-11-12', windowEnd: '2026-11-12T01:00:00Z' };
+  for (const [status, message] of [['queued', '已排队'], ['running', '正在采集'], ['failed', '更新失败']] as const) {
+    const notice = briefScheduleNotice({ run, lastAttempt: { ...attempt, status }, schedule }, now);
+    assert.ok(notice?.title.includes('2026/11/11'));
+    assert.ok(notice?.detail.includes(message));
+  }
+  assert.equal(briefScheduleNotice({ run: attempt, lastAttempt: attempt, schedule }, now), null);
+  assert.ok(briefScheduleNotice({ run, lastAttempt: { ...run, status: 'failed' }, schedule }, now)?.detail.includes('最近一次运行'));
+  assert.ok(briefScheduleNotice({ run: null, lastAttempt: null, schedule }, now)?.detail.includes('尚无运行记录'));
+  assert.equal(briefScheduleNotice({ run, lastAttempt: run, schedule: { ...schedule, enabled: false } }, now), null);
 });
 
 test('Markdown and HTML downloads retain all messages, business comments, dates, sources and no-news sections', () => {

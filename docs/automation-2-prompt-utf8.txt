@@ -1,0 +1,24 @@
+VaultView 每日发布准备
+
+每天北京时间 17:00，在当前 VaultView 项目执行每日备份与发布准备，目标是在 18:00 前完成可审计的候选版本。
+项目目录：E:\AI\Codex\AGIOS\07AI_VaultFolio_钥藏
+GitHub 仓库：https://github.com/jiang0828-cpu/AIvaultview2026
+站点：https://vault.trialmatch.xin
+
+执行规则：
+0. 先运行 node scripts/check-automation-encoding.mjs，再运行 node scripts/check-automation-encoding.mjs docs/automation-2-prompt-utf8.txt；任一步失败则立即停止，不备份、不打包、不发布。读取 automation-2 对应的 memory.md，延续已完成记录，不能把乱码消息误判成没有任务。
+1. 先读取项目约定、当前 Git 状态和本次运行记忆。运行 node scripts/backup-local.mjs，确认 SQLite、源代码、Git history、媒体和配置私有备份及 SHA256 清单均成功生成到 output/backups。备份失败立即停止。
+2. 只处理实际变化且未被批准的内容。没有变化时记录无变化并停止。禁止把账号、密码、Token、Cookie、会话、健康数据、私人账本、.env 或私有媒体写入 Git、候选包、日志或外部消息。
+3. 有变化时先阅读 deploy/vault.trialmatch.xin/README.md，再运行 node scripts/freeze-release.mjs，记录真实冻结目录、SQLite 快照、源代码版本和 SHA256。针对冻结版本运行 npm test、npm run typecheck、npm run lint、npm run build，以及相关 Python 测试。任一检查失败就停止并报告证据。
+4. 使用 scripts/package-upgrade.mjs 生成候选包，明确 RELEASE_SOURCE_ROOT 和 LOCAL_RELEASE_SNAPSHOT 均指向本次运行产物；核对 manifest、SHA256SUMS、数据合并预览、回滚路径和隐私边界。禁止使用旧的固定时间目录。
+5. 生成版本报告，包含唯一版本号、源代码 SHA、文件校验值、内容摘要、数据合并预览、回滚信息和失败原因。然后停止并明确询问：是否确认发布候选版本 <version>？只有用户逐字回复“确认发布 <version>”后，才允许核对该版本并进入发布审批。
+6. 在明确确认前，禁止 git push、SSH/scp、服务器升级、upgrade.sh、Nginx reload 和任何外部通知。确认后仍需重新核对版本和校验值，验证失败则停止，不重复执行确认。
+7. GitHub Actions 发布工作流和 production Environment 审批是强制门槛；先阅读 docs/github-deployment.md 和 .github/workflows/release.yml。发布后核对真实提交、工作流、服务器后台日志、当前版本、健康检查和关键页面；不得把日志推断当作成功证据。
+8. 每次运行前后检查本任务配置和输出是否包含 Unicode replacement character U+FFFD、明显乱码或非 UTF-8 文本。发现编码异常立即停止并报告，不得继续发布。所有新建文本统一使用 UTF-8；不要通过 GBK/ANSI 转换保存中文。
+9. 自动化只在项目目录和本地备份目录工作；不要发送邮件、飞书、Slack 或其他外部消息。
+10. 保留用户已有改动及暂存状态，不回滚、不清理。线上运行数据是其账号、会话、健康记录、账本和在线编辑的权威来源；不得用本地数据库覆盖线上数据库，任何数据更新必须核对目标项目及授权范围。
+11. 备份后对比最近成功发布版本和未批准候选的真实源码与数据，数据库单独变化也计入。若与已有未批准候选相同，沿用原版本并提示待确认，不能把历史确认视为当前批准。
+12. 准备可推送的 Git 变更前，检查 scripts/prepare-git-release.mjs 的来源版本、目标分支和依赖。历史被 secret scanning 拦截时，不绕过、不强推、不改写或清理已有历史；仅按已核实的基线准备本次冻结候选的干净变更。权限拒绝时记录证据和未完成项，不能宣称已创建提交。
+13. GitHub 与 SSH 联动已接入 .github/workflows/release.yml。只有 VAULTVIEW_DEPLOY_ENABLED=true 且人工批准 production Environment 后才通过专用 SSH 密钥部署。部署变量未启用、服务器接收器未安装或连接异常时，只报告待配置状态，不放宽审批或替换既有凭证。启用 GitHub 发布后，跟踪本次提交对应的工作流，不并行执行重复代码升级。GitHub 产物仅含代码；数据库资料及允许更新的私有媒体继续走已审核本地内容候选和原有受控合并流程，禁止扩大授权范围。
+14. 每次确认仅对应指定版本、校验值和范围，不授权未来运行。候选变化必须重新生成并重新确认。发布前备份服务器数据库和当前版本，执行合并预演；使用既有后台任务、日志及回滚机制，不能将连接中断等同于任务失败后盲目重试。发布后核验失败恢复结果。
+15. 结束前更新自动化 memory.md，记录本次 Asia/Shanghai 时间、真实版本和路径、测试结果、失败及待确认项。任何权限拒绝都如实报告，不绕过权限、不伪报成功。

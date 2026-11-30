@@ -23,6 +23,21 @@ export function isBriefScheduleOverdue(lastAttempt: Pick<BriefRunSummary, 'windo
   return now >= todayNine && (!lastAttempt || Date.parse(lastAttempt.windowEnd) < todayNine);
 }
 
+export function briefScheduleNotice(current: Pick<BriefCurrent, 'run' | 'lastAttempt' | 'schedule'>, now = Date.now()) {
+  if (!current.schedule?.enabled || !isBriefScheduleOverdue(current.run, now)) return null;
+  const attempt = current.lastAttempt;
+  let detail = '今日 09:00 截止的每日时窗尚无运行记录。';
+  if (attempt && !isBriefScheduleOverdue(attempt, now)) {
+    detail = attempt.status === 'queued' ? '本期任务已排队，等待采集执行。'
+      : attempt.status === 'running' ? '本期正在采集与核验，尚未发布。'
+      : attempt.status === 'failed' ? '本期更新失败，仍保留上一份成功日报。'
+      : '本期尚无当前发布版本，请检查运行记录。';
+  } else if (attempt) {
+    detail += ` 最近一次运行：${briefDate(attempt.issueDate)} · ${briefStatusLabels[attempt.status]}。`;
+  }
+  return { title: current.run ? `当前显示 ${briefDate(current.run.issueDate)} 已发布日报。` : '今日时窗尚无已发布日报。', detail };
+}
+
 export function isPrecisionBriefProject(project: Content | null | undefined) {
   return Boolean(project?.isProject && project.type === 'folder' && project.scene === 'work' && project.description.includes(precisionBriefMarker));
 }

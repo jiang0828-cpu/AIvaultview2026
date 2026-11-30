@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api } from './api';
 import type { Content } from './types';
-import { briefDate, briefStatusLabels, exportBriefHtml, exportBriefMarkdown, isBriefScheduleOverdue, precisionProjectSummary, precisionSections, searchBriefSources, sourcesForItem } from './precisionBriefModel';
+import { briefDate, briefScheduleNotice, briefStatusLabels, exportBriefHtml, exportBriefMarkdown, precisionProjectSummary, precisionSections, searchBriefSources, sourcesForItem } from './precisionBriefModel';
 import type { BriefCurrent, BriefItem, BriefRun, BriefRunSummary, BriefSource } from './precisionBriefModel';
 import { precisionBriefEditionPayload } from '../../backend/src/precisionBriefSchema';
 import './precision-brief.css';
@@ -32,6 +32,7 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [readError, setReadError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [publishInput, setPublishInput] = useState('');
@@ -39,6 +40,7 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
   const [now, setNow] = useState(Date.now);
   const requestedRun = params.get('briefRun');
   const inspectionId = requestedRun ?? (view === 'tasks' && current.canInspect && current.lastAttempt ? String(current.lastAttempt.id) : null);
+  const inspectionVersion = current.lastAttempt?.id === Number(inspectionId) ? current.lastAttempt.updatedAt : null;
   const run = inspectionId ? detail?.id === Number(inspectionId) ? detail : null : current.run;
   const mayInspect = current.canInspect;
   const protectedView = view === 'tasks' || view === 'runs' || view === 'rules';
@@ -60,16 +62,38 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
   }, [project.id]);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError('');
-    api<BriefCurrent>(`/precision-brief/projects/${project.id}/current`).then(async response => {
-      if (!active) return;
-      setCurrent(response);
-      if (response.canInspect) {
-        const history = await api<{ runs: BriefRunSummary[] }>(`/precision-brief/projects/${project.id}/runs`);
-        if (active) setRuns(history.runs);
+    let inFlight = false;
+    setLoading(true); setError(''); setReadError('');
+    async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await api<BriefCurrent>(`/precision-brief/projects/${project.id}/current`);
+        if (!active) return;
+        setCurrent(response);
+        setReadError('');
+        if (response.canInspect) {
+          const history = await api<{ runs: BriefRunSummary[] }>(`/precision-brief/projects/${project.id}/runs`);
+          if (active) setRuns(history.runs);
+        } else setRuns([]);
+      } catch (reason) {
+        if (active) setReadError(messageOf(reason));
+      } finally {
+        inFlight = false;
+        if (active) setLoading(false);
       }
-    }).catch(reason => { if (active) setError(messageOf(reason)); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    }
+    const refreshVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    void refresh();
+    const timer = window.setInterval(refreshVisible, 60_000);
+    window.addEventListener('focus', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
+    };
   }, [project.id]);
   useEffect(() => {
     let active = true;
@@ -83,7 +107,7 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
       setDetail(result);
     }).catch(reason => { if (active) setError(messageOf(reason)); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [inspectionId, current.canInspect, project.id]);
+  }, [inspectionId, inspectionVersion, current.canInspect, project.id]);
   function navigate(next: View, runId?: number) {
     const query = new URLSearchParams({ project: String(project.id), briefView: next });
     if (runId) query.set('briefRun', String(runId));
@@ -94,6 +118,7 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
     setBusy(true); setError('');
     try {
       await load();
+      setReadError('');
       if (inspectionId && current.canInspect) {
         const result = await api<BriefRun>(`/precision-brief/runs/${inspectionId}`);
         if (result.projectId === project.id) setDetail(result);
@@ -137,19 +162,20 @@ export function PrecisionBriefSpace({ project, onBack }: { project: Content; onB
   }
   const latestFailed = current.lastAttempt?.status === 'failed';
   const scheduleEnabled = current.schedule?.enabled === true;
-  const scheduleOverdue = scheduleEnabled && isBriefScheduleOverdue(current.lastAttempt, now);
+  const scheduleNotice = briefScheduleNotice(current, now);
+  const displayError = error || readError;
   const sources = run?.sources ?? [];
   const filteredSources = searchBriefSources(sources, query);
 
   return <section className="precision-space" data-view={view} aria-labelledby="precision-title">
     <div className="precision-toolbar"><button className="precision-link" onClick={onBack}><ArrowLeft size={15} />空间概览</button><button className="precision-icon" aria-label="刷新日报" title="刷新日报" disabled={busy} onClick={() => void reload()}><RefreshCw size={17} /></button></div>
-    <header className="precision-header"><span className="precision-eyebrow">事业工作 · 精准医疗</span><h1 id="precision-title">{project.title}</h1><div className="precision-metadata"><span><Clock3 size={14} />{loading ? '正在读取调度状态' : error ? '调度状态暂不可用' : scheduleEnabled ? '每天 09:00 已配置 · 北京时间' : '计划每天 09:00 · 待配置'}</span><span>创建 {briefDate(project.createdAt)}</span><span>更新 {briefDate(project.updatedAt)}</span></div></header>
+    <header className="precision-header"><span className="precision-eyebrow">事业工作 · 精准医疗</span><h1 id="precision-title">{project.title}</h1><div className="precision-metadata"><span><Clock3 size={14} />{loading ? '正在读取调度状态' : displayError ? '调度状态暂不可用' : scheduleEnabled ? '每天 09:00 已配置 · 北京时间' : '计划每天 09:00 · 待配置'}</span><span>创建 {briefDate(project.createdAt)}</span><span>更新 {briefDate(project.updatedAt)}</span></div></header>
     <nav className="precision-nav" aria-label="精准医疗简报导航">{views.filter(([key]) => mayInspect || !['tasks', 'runs', 'rules'].includes(key)).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}</nav>
-    {error && <div className="precision-alert" role="alert"><TriangleAlert size={18} /><div>{error}<button className="precision-link" disabled={busy} onClick={() => void reload()}><RefreshCw size={14} />重试读取</button></div></div>}
+    {displayError && <div className="precision-alert" role="alert"><TriangleAlert size={18} /><div>{displayError}<button className="precision-link" disabled={busy} onClick={() => void reload()}><RefreshCw size={14} />重试读取</button></div></div>}
     {notice && <p className="precision-notice" role="status"><CheckCircle2 size={17} />{notice}</p>}
     {loading ? <p className="precision-empty" role="status">正在读取行业简报…</p> : !view ? <div className="precision-empty"><h2>未找到该视图</h2><button onClick={() => navigate('overview')}>返回项目概览</button></div> : protectedView && !mayInspect || requestedRun && !mayInspect ? <div className="precision-empty"><ShieldCheck size={26} /><h2>此内容仅供项目编辑查看</h2><button onClick={() => navigate('current')}>查看当前日报</button></div> : <>
       {latestFailed && <div className="precision-warning" role="status"><TriangleAlert size={19} /><div><strong>最近一次更新未完成，当前保留上一份成功日报。</strong><p>{briefDate(current.lastAttempt?.updatedAt, true)} · {current.lastAttempt?.errorMessage || '请稍后查看运行状态。'}</p>{current.canManage && current.lastAttempt && <button disabled={busy} onClick={() => void retry(current.lastAttempt!.id)}><RefreshCw size={14} />重新调度</button>}</div></div>}
-      {scheduleOverdue && <div className="precision-warning precision-schedule-notice" role="status"><Clock3 size={19} /><div><strong>{current.run ? `当前显示 ${briefDate(current.run.issueDate)} 已发布日报。` : '今日时窗尚无已发布日报。'}</strong><p>今日 09:00 截止的每日时窗仍待更新。</p></div></div>}
+      {scheduleNotice && <div className="precision-warning precision-schedule-notice" role="status"><Clock3 size={19} /><div><strong>{scheduleNotice.title}</strong><p>{scheduleNotice.detail}</p></div></div>}
       {view === 'overview' && <>
         <section className="precision-intro"><div><p className="precision-eyebrow">PM · PRECISION MEDICINE</p><h2>消息、关注点与业务点评</h2><p>{precisionProjectSummary(project) || '关注肿瘤NGS、MRD、IVD、早筛、液体活检、多组学与医疗AI的新进展。'}</p><button onClick={() => navigate('current')}><FileText size={16} />阅读当前日报<ArrowUpRight size={15} /></button></div><dl><div><dt>当前版本</dt><dd>{current.run ? briefDate(current.run.issueDate) : '尚未发布'}</dd></div><div><dt>资料窗口</dt><dd>{current.run?.firstIssue ? '首期回看 · 7天' : '前24小时'}</dd></div><div><dt>最近一次运行</dt><dd>{current.lastAttempt ? briefStatusLabels[current.lastAttempt.status] ?? current.lastAttempt.status : '尚未运行'}</dd></div></dl></section>
         <section className="precision-topic-list"><h2>五个观察方向</h2>{precisionSections.map(section => <button key={section.key} onClick={() => { navigate('current'); setTimeout(() => document.getElementById(`precision-${section.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); }}><span>{section.short}</span><strong>{section.title}</strong><small>{section.scope}</small><ArrowUpRight size={16} /></button>)}</section>

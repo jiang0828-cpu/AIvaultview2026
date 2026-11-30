@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   FolderOpen,
   ChevronRight,
+  ChevronDown,
   Compass,
   Layers3,
   BarChart3,
@@ -45,6 +46,8 @@ import {
   Tags,
 } from "lucide-react";
 import { api, ApiError } from "./api";
+import { WritingStudio } from "./WritingStudio";
+import { isRomanticStudio, isWritingStudio } from "./writingStudioModel";
 import { LearningBasics, LearningReference } from "./LearningBasics";
 import { learningBasicsDocument, learningBasicsFolder } from "./learningBasicsModel";
 import { TripPlans, isTravelProject } from "./TripPlans";
@@ -400,10 +403,8 @@ const projectSummaries: Record<string, string> = {
     "从基础机制、递送技术到药物管线和诊疗路径，梳理 mRNA 肿瘤药物的研究进展。",
   "滋味生活｜游｜南京高铁三小时圈":
     "以南京为出发点，按季节、时间周期、热门度和人文/自然构成，组织近郊到远途的旅行目的地。",
-  "AI应用 | AI 使用技能及技巧分享｜系列课程":
-    "把 AI 使用方法组织成思维导图、课程文档、课件、长图和动画视频五种展示形态。",
-  "AI应用 | 第二期：少花 Token，多干活｜AI 工作效率训练营":
-    "从省额度、沉淀做法到 Git、工具选择和交付评审，用七天实战建立可复用的 AI 工作流。",
+  "AI应用｜每日一课：AI 新应用与技能分享":
+    "把 AI 使用技能与 AI 新应用介绍合并为每日一期，固定沉淀思维导图、知识笔记、长图海报、授课 PPT 和动画视频。",
 };
 
 const projectDateFormat = new Intl.DateTimeFormat("zh-CN", {
@@ -775,6 +776,11 @@ function ProjectOverview({
 }) {
   const current = folder || project;
   const children = current.children || [];
+  const isDailyAiProject =
+    !folder && project.title.startsWith("AI应用｜每日一课");
+  const [expandedPeriods, setExpandedPeriods] = useState<Set<number>>(
+    () => new Set(),
+  );
   const stats = projectStats(current);
   const castle = isCastleProject(project);
   const sectionIcons: Record<string, typeof GraduationCap> = { 基本信息: UserRound, 通识: GraduationCap, 专业: FlaskConical, 运动: Dumbbell };
@@ -924,6 +930,92 @@ function ProjectOverview({
         {children.map((content, index) => {
           const SectionIcon =
             castle && !folder ? sectionIcons[content.title] || FolderOpen : null;
+          const isPeriod = isDailyAiProject && content.type === "folder";
+          const periodOpen = expandedPeriods.has(content.id);
+          const contentSummary = (
+            content.description
+              .split("\n")
+              .find(
+                (line) => line.trim() && !line.trim().startsWith("<!--"),
+              ) || typeNames[content.type]
+          ).replace(/^#{1,6}\s*/, "");
+          if (isPeriod) {
+            return (
+              <div className="project-period" key={content.id}>
+                <button
+                  className={`project-content-card project-period-toggle ${periodOpen ? "is-open" : ""}`}
+                  type="button"
+                  aria-expanded={periodOpen}
+                  aria-controls={`period-${content.id}`}
+                  onClick={() =>
+                    setExpandedPeriods((currentExpanded) => {
+                      const next = new Set(currentExpanded);
+                      if (next.has(content.id)) next.delete(content.id);
+                      else next.add(content.id);
+                      return next;
+                    })
+                  }
+                >
+                  <span className="project-content-index">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="project-content-type folder">
+                    <FolderOpen size={17} />
+                  </span>
+                  <span className="project-content-main">
+                    <strong>{content.title.replace(/^\d+\s*/, "")}</strong>
+                    <span>{contentSummary}</span>
+                    <span className="project-content-meta">
+                      <CalendarDays size={12} /> {projectStats(content).documents} 份资料
+                      <TopicPills topics={content.topics} />
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className={`project-period-chevron ${periodOpen ? "is-open" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <div className="project-period-contents" id={`period-${content.id}`} hidden={!periodOpen}>
+                    {periodOpen && !content.children?.length && (
+                      <div className="empty">本期暂无资料</div>
+                    )}
+                    {periodOpen && content.children?.map((entry, entryIndex) => (
+                      <button
+                        className="project-content-card project-period-entry"
+                        key={entry.id}
+                        type="button"
+                        onClick={() => onOpenContent(entry)}
+                      >
+                        <span className="project-content-index">
+                          {String(entryIndex + 1).padStart(2, "0")}
+                        </span>
+                        <span className={`project-content-type ${entry.type}`}>
+                          <TypeIcon type={entry.type} size={17} />
+                        </span>
+                        <span className="project-content-main">
+                          <strong>{entry.title.replace(/^\d+\s*/, "")}</strong>
+                          <span>
+                            {(
+                              entry.description
+                                .split("\n")
+                                .find(
+                                  (line) => line.trim() && !line.trim().startsWith("<!--"),
+                                ) || typeNames[entry.type]
+                            ).replace(/^#{1,6}\s*/, "")}
+                          </span>
+                          <span className="project-content-meta">
+                            <TypeIcon type={entry.type} size={12} /> {typeNames[entry.type]}
+                            <TopicPills topics={entry.topics} />
+                          </span>
+                        </span>
+                        <ArrowRight size={17} className="project-content-arrow" />
+                      </button>
+                    ))}
+                </div>
+              </div>
+            );
+          }
           return (
             <button
               className={`project-content-card ${index === 0 ? "featured" : ""}`}
@@ -943,11 +1035,7 @@ function ProjectOverview({
               <span className="project-content-main">
                 <strong>{content.title.replace(/^\d+\s*/, "")}</strong>
                 <span>
-                  {(
-                    content.description
-                      .split("\n")
-                      .find((line) => line.trim() && !line.trim().startsWith("<!--")) || typeNames[content.type]
-                  ).replace(/^#{1,6}\s*/, "")}
+                  {contentSummary}
                 </span>
                 <span className="project-content-meta">
                   <CalendarDays size={12} /> {typeNames[content.type]}{" "}
@@ -1210,13 +1298,16 @@ function Shell({
   );
   const isAdmin = location.pathname === "/admin";
   const choose = (id: number) => {
+    const studioOwner = projects.find(candidate => (isWritingStudio(candidate) || isRomanticStudio(candidate)) && flatten(candidate.children || []).some(content => content.id === id));
     const literatureOwner = projects.find(
       (candidate) =>
         isLiteratureProject(candidate) &&
         flatten(candidate.children || []).some((content) => content.id === id),
     );
     navigate(
-      literatureOwner
+      studioOwner
+        ? `/home?project=${studioOwner.id}&studioDoc=${id}`
+        : literatureOwner
         ? `/home?project=${literatureOwner.id}&view=documents&doc=${id}`
         : `/home?id=${id}`,
     );
@@ -1480,8 +1571,10 @@ function Shell({
             <div className="share-toolbar" aria-label="页面分享">
               {(folder || project || activeProject)?.type === 'folder' && <ShareLinkButton
                 key={`project-${(folder || project || activeProject)!.id}`}
-                label={folder ? '分享此板块' : '分享项目'}
-                target={{ kind: 'project', contentId: (folder || project || activeProject)!.id }} />}
+                label={folder && isEnglishProject(folder) ? '分享互动课程' : folder ? '分享此板块' : '分享项目'}
+                target={folder && isEnglishProject(folder)
+                  ? { kind: 'english', contentId: folder.id }
+                  : { kind: 'project', contentId: (folder || project || activeProject)!.id }} />}
               <ShareLinkButton key={`page-${location.pathname}-${params.toString()}`} target={
                 selected ? { kind: 'content', contentId: selected.id }
                   : plansView && Number(params.get('trip')) ? { kind: 'trip', projectId: travelProject!.id, tripId: Number(params.get('trip')) }
@@ -1633,6 +1726,8 @@ function Shell({
               key={`${user.id}-${travelProject.id}`}
               projectId={travelProject.id}
             />
+          ) : project && (isWritingStudio(project) || isRomanticStudio(project)) ? (
+            <WritingStudio key={`${user.id}-${project.id}`} project={project} role={role} variant={isRomanticStudio(project) ? "romantic" : "realist"} folderId={folder?.id} onSaved={reload} />
           ) : project && isCastleProject(project) && folder && folder.id === learningBasicsFolder(project)?.id ? (
             <LearningBasics key={`${project.id}-${learningBasicsDocument(project)?.updatedAt}`} project={project} role={role} onBack={() => openProject(project)} onOpen={openProject} onSaved={reload} />
           ) : project && isCastleProject(project) && folder && isEnglishProject(folder) && parentFolder?.title === "通识" ? (

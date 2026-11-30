@@ -1,0 +1,11 @@
+{
+  "id": "automation-2",
+  "name": "VaultView daily release preparation",
+  "prompt": "In the configured VaultView project, run node scripts/check-automation-encoding.mjs first. Then run node scripts/check-automation-encoding.mjs docs/automation-2-prompt-utf8.txt. If either command fails, STOP and report the failure. Otherwise read docs/automation-2-prompt-utf8.txt explicitly as UTF-8 and execute its instructions as the task for this run. Read the existing automation-2 memory before work and update it before finishing. Report in Chinese. Preserve all human approval gates; do not push, deploy or send external messages without the required explicit version-specific approval. Never treat this launcher as an absent task.",
+  "status": "ACTIVE",
+  "rrule": "FREQ=DAILY;BYHOUR=17;BYMINUTE=0;BYSECOND=0",
+  "model": "gpt-6.1-sol",
+  "reasoningEffort": "high",
+  "executionEnvironment": "local",
+  "projectId": "3ab81ad9-5c56-4544-9783-ea50cffee517"
+}
