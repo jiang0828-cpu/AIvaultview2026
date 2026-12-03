@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm, appendFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
@@ -6,6 +6,50 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const bundleFiles = ['vaultview-upgrade.tar.gz', 'vaultview-content-update.tar.gz', 'upgrade.sh', 'SHA256SUMS', 'manifest.json'];
+
+/** Map SSH failures to safe labels without printing raw command output. */
+export function sshFailure(result) {
+  const stderr = result.stderr || '';
+  if (result.error?.code === 'ETIMEDOUT') return 'SSH command timed out';
+  if (result.error) return 'Could not run the SSH client';
+  if (/host key verification failed|remote host identification has changed/i.test(stderr)) return 'SSH host verification failed';
+  if (/permission denied|too many authentication failures/i.test(stderr)) return 'SSH authentication rejected';
+  if (/connection timed out|connection refused|connection reset|connection closed|no route to host|could not resolve hostname|broken pipe/i.test(stderr))
+    return 'SSH connection interrupted or unavailable';
+  return 'SSH remote command failed';
+}
+
+/** Observe one deployment until it completes or its final status cannot be confirmed. */
+export async function waitForDeployment(readStatus, {
+  identity, onUnavailable = console.log, now = Date.now,
+  sleep = ms => new Promise(resolveWait => setTimeout(resolveWait, ms)),
+  waitMs = 45 * 60 * 1000, intervalMs = 15000,
+}) {
+  const deadline = now() + waitMs;
+  const location = `/root/vaultview-ci/${identity}`;
+  let lastFailure;
+  while (now() < deadline) {
+    let status;
+    try {
+      status = readStatus(Math.min(25000, deadline - now()));
+    } catch (error) {
+      if (error.message !== lastFailure) {
+        lastFailure = error.message;
+        onUnavailable(`Status check unavailable: ${lastFailure}. The server job may still be running.`);
+      }
+    }
+    if (status?.state === 'completed') {
+      if (status.exitCode === 0) return;
+      throw new Error(`Server upgrade exited with code ${status.exitCode}. Inspect ${location}/upgrade.log.`);
+    }
+    if (status?.state === 'running') lastFailure = undefined;
+    if (status?.state === 'absent')
+      throw new Error(`The server no longer reports this deployment. Inspect ${location} before retrying.`);
+    const remaining = deadline - now();
+    if (remaining > 0) await sleep(Math.min(remaining, intervalMs));
+  }
+  throw new Error(`Deployment status is unknown. ${lastFailure ? `Last status error: ${lastFailure}. ` : ''}Inspect ${location} before retrying.`);
+}
 
 export async function verifyCandidate(directory, revision) {
   if (!/^[a-f0-9]{40}$/.test(revision || '')) throw new Error('An exact approved commit is required.');
@@ -47,31 +91,33 @@ async function main() {
     const options = ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'IdentitiesOnly=yes',
       '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3',
       '-o', `UserKnownHostsFile=${join(temporary, 'known_hosts')}`, '-i', join(temporary, 'key'), '-p', port];
-    const ssh = (command, input) => {
-      const result = execFileSync('ssh', [...options, `${user}@${host}`, command], {
-        input, encoding: 'utf8', timeout: 180000, maxBuffer: 2 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    const ssh = (command, timeout, input) => {
+      const result = spawnSync('ssh', [...options, `${user}@${host}`, command], {
+        input, encoding: 'utf8', timeout, maxBuffer: 2 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
       });
-      return JSON.parse(result.trim());
+      if (result.error || result.status !== 0) throw new Error(sshFailure(result));
+      let reply;
+      try { reply = JSON.parse(result.stdout.trim()); }
+      catch { throw new Error('SSH reply is not valid JSON'); }
+      if (!['started', 'running', 'completed', 'absent'].includes(reply?.state)
+        || (reply.state === 'completed' && !Number.isInteger(reply.exitCode)))
+        throw new Error('SSH reply is not a valid deployment state');
+      return reply;
     };
     const archive = join(temporary, 'upload.tar.gz');
     execFileSync('tar', ['-czf', archive, '-C', directory, ...bundleFiles], { stdio: 'pipe', windowsHide: true });
-    const started = ssh(`vaultview-install ${identity}`, await readFile(archive));
+    let started;
+    try { started = ssh(`vaultview-install ${identity}`, 180000, await readFile(archive)); }
+    catch (error) {
+      throw new Error(`Upload acknowledgement unavailable: ${error.message}. Check deployment ${identity} before retrying.`);
+    }
     if (started.state !== 'started') throw new Error('The server did not acknowledge this deployment.');
     console.log(`Deployment ${identity} started in the background; checking server status.`);
-    const deadline = Date.now() + 35 * 60 * 1000;
-    let complete = false;
-    while (Date.now() < deadline) {
-      await new Promise(resolveWait => setTimeout(resolveWait, 15000));
-      let status;
-      try { status = ssh(`vaultview-status ${identity}`); }
-      catch { console.log('Status connection unavailable; the background deployment may still be running.'); continue; }
-      if (status.state === 'running') continue;
-      if (status.state !== 'completed' || status.exitCode !== 0)
-        throw new Error(`Deployment did not succeed. Inspect /root/vaultview-ci/${identity}/upgrade.log on the server.`);
-      complete = true;
-      break;
-    }
-    if (!complete) throw new Error(`Deployment status is unknown. Inspect /root/vaultview-ci/${identity}; do not start another deployment blindly.`);
+    await waitForDeployment(timeout => {
+      const status = ssh(`vaultview-status ${identity}`, timeout);
+      if (status.state === 'started') throw new Error('Unexpected status reply');
+      return status;
+    }, { identity });
     const response = await fetch('https://vault.trialmatch.xin/api/health', { signal: AbortSignal.timeout(15000) });
     if (!response.ok || (await response.json()).status !== 'ok') throw new Error('Deployment completed, but the external health check failed. Inspect the server.');
     console.log(`Published ${revision}: https://vault.trialmatch.xin`);

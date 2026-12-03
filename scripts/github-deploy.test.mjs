@@ -6,7 +6,56 @@ import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { requireReviewers } from './check-deployment-approval.mjs';
-import { verifyCandidate } from './deploy-github-release.mjs';
+import { sshFailure, verifyCandidate, waitForDeployment } from './deploy-github-release.mjs';
+
+test('deployment polling recovers from status errors without submitting a new deployment', async () => {
+  let elapsed = 0;
+  const messages = [];
+  const replies = [
+    new Error('SSH connection interrupted or unavailable'),
+    new Error('SSH connection interrupted or unavailable'),
+    { state: 'running' },
+    { state: 'completed', exitCode: 0 },
+  ];
+  await waitForDeployment(timeout => {
+    assert.equal(timeout, 25000);
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    return reply;
+  }, {
+    identity: 'test', now: () => elapsed,
+    sleep: async ms => { elapsed += ms; },
+    onUnavailable: message => messages.push(message),
+  });
+  assert.equal(replies.length, 0);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /connection interrupted/);
+});
+
+test('deployment polling distinguishes server failure, missing state and unresolved timeout', async () => {
+  const identity = 'test';
+  await assert.rejects(waitForDeployment(() => ({ state: 'completed', exitCode: 3 }), { identity }), /code 3.*upgrade\.log/);
+  await assert.rejects(waitForDeployment(() => ({ state: 'absent' }), { identity }), /no longer reports.*before retrying/);
+  let elapsed = 0;
+  const timeouts = [];
+  await assert.rejects(waitForDeployment(timeout => {
+    timeouts.push(timeout);
+    throw new Error('SSH command timed out');
+  }, {
+    identity, waitMs: 30000, intervalMs: 20000, now: () => elapsed,
+    sleep: async ms => { elapsed += ms; }, onUnavailable: () => {},
+  }), /status is unknown.*SSH command timed out.*before retrying/);
+  assert.deepEqual(timeouts, [25000, 10000]);
+  assert.equal(elapsed, 30000);
+});
+
+test('SSH diagnostics distinguish authentication, host verification and connectivity without echoing raw output', () => {
+  assert.equal(sshFailure({ stderr: 'root@example.com: Permission denied (publickey).' }), 'SSH authentication rejected');
+  assert.equal(sshFailure({ stderr: 'Host key verification failed.' }), 'SSH host verification failed');
+  assert.equal(sshFailure({ stderr: 'ssh: connect to host example.com: Connection refused' }), 'SSH connection interrupted or unavailable');
+  assert.equal(sshFailure({ error: { code: 'ETIMEDOUT' } }), 'SSH command timed out');
+  assert.equal(sshFailure({ stderr: 'unexpected private diagnostic' }), 'SSH remote command failed');
+});
 
 test('deployment fails closed without reviewers or with approval bypass enabled', () => {
   assert.throws(() => requireReviewers({ protection_rules: [] }), /required reviewers/);

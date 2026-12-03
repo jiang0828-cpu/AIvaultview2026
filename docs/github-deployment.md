@@ -52,6 +52,8 @@ command="/usr/local/sbin/vaultview-ci",restrict ssh-ed25519 <专用公钥>
 - 没有审批人或允许绕过审批：部署前检查会拒绝执行。
 - SSH 无法连接：不切换线上版本；先检查服务器、22 端口、SSH 服务和云安全组。GitHub 联动无法绕过服务器网络故障。
 - 状态查询断开或工作流超时：服务器后台任务可能仍在执行。先检查对应 `/root/vaultview-ci/<commit>-<run>-<attempt>/upgrade.log`、`result.json` 及实际当前版本，不盲目重复部署。
+- 也可用原部署专用身份、已核验的主机指纹及受限命令 `vaultview-status <commit>-<run>-<attempt>` 查询同一次部署。普通 SSH 账户或默认本机密钥被拒绝，不代表部署专用身份失效。
+- 状态为 `completed` 且 `exitCode: 0` 时，服务器已完成该次升级。再核对公网资源和目标功能；历史 Actions 红灯不会自动消失，不需要为更改历史状态而重新部署。始终无法读取状态时，仍标记为未知，不能仅凭健康接口通过判断新版本已上线。
 - 升级失败：查看脚本记录的备份和恢复结果；不要把 Actions 红色状态直接等同于已回滚。
 
 GitHub 官方说明：[部署环境与审批](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)。
